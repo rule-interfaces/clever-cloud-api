@@ -11,6 +11,8 @@ extension Clever.Cloud {
 
             func deploy(from folder: Path::Path) -> Swift.String
 
+            func address(of addon: Clever.Cloud.Addon.Name, linkedTo application: Clever.Cloud.Application.ID) throws(Clever.Cloud.Failure) -> Swift.String
+
             func activity(of application: Clever.Cloud.Application.ID) throws(Clever.Cloud.Failure) -> [Clever.Cloud.Deployment]
         }
     }
@@ -32,6 +34,24 @@ extension Clever.Cloud.API {
                     in: input.folder
                 )
                 return deployed.said + (deployed.succeeded ? "" : "\n\(deployed.exit)")
+            },
+            address: { input throws(Clever.Cloud.Failure) in
+                let listed = program.run(["clever", "service", "--app", input.application.underlying, "--only-addons", "--format", "json"])
+                guard listed.succeeded else { throw Clever.Cloud.Failure(listed) }
+                guard let linked = Clever.Cloud.Addon.linked(listed.output) else {
+                    throw Clever.Cloud.Failure("clever service answered no list of add-ons:\n\(listed.said)")
+                }
+                let named = linked.filter { $0.name == input.addon }
+                guard named.count == 1, let id = named.first?.id else {
+                    let names = linked.map(\.name.underlying).joined(separator: ", ")
+                    throw Clever.Cloud.Failure("the application has \(named.count) add-ons named \(input.addon.underlying); its add-ons: \(names.isEmpty ? "none" : names)")
+                }
+                let read = program.run(["clever", "addon", "env", id.underlying, "--format", "json"])
+                guard read.succeeded else { throw Clever.Cloud.Failure("clever addon env gave no variables of \(input.addon.underlying): \(read.exit)") }
+                guard let address = Clever.Cloud.Addon.address(in: read.output) else {
+                    throw Clever.Cloud.Failure("the variables of \(input.addon.underlying) hold no \(Clever.Cloud.Addon.variable); none is shown")
+                }
+                return address
             },
             activity: { input throws(Clever.Cloud.Failure) in
                 let listed = program.run(["clever", "activity", "--app", input.application.underlying, "--format", "json"])

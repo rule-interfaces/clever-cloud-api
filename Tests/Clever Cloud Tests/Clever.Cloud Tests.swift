@@ -94,4 +94,59 @@ struct `Clever.Cloud Tests` {
         #expect(Clever.Cloud.API.process(calls.program(1, saying: "refused")).deploy(from: "/r/deploy") == "refused\nexit status 1")
         #expect(calls.lines.first == ["clever", "deploy", "--force", "--quiet", "--exit-on", "deploy-start", "--same-commit-policy", "rebuild"])
     }
+
+    static let service = #"{"addons":[{"id":"addon_1","realId":"postgresql_1","name":"product-db","isLinked":true},{"id":"addon_2","realId":"cellar_1","name":"films"}]}"#
+
+    static func cloud(_ calls: Calls = Calls(), service: Swift.String = service, variables: Swift.String, _ code: Swift.Int32 = 0) -> Clever.Cloud.API {
+        .process(
+            Process.Program(
+                running: .init { input throws(Process.Error) in
+                    calls.seen.withLock { $0.append(input.configuration) }
+                    let listing = input.configuration.arguments.contains("service")
+                    let text = listing ? service : variables
+                    return Process.Output(status: .exited(code: listing ? 0 : code), stdout: Swift.Array(text.utf8), stderr: Swift.Array(text.utf8))
+                },
+                path: ["/usr/bin"]
+            )
+        )
+    }
+
+    @Test
+    func `the address of an add-on is asked by its name among those of the application`() throws {
+        let calls = Calls()
+        let cloud = Self.cloud(calls, variables: #"{"POSTGRESQL_ADDON_DB":"x","POSTGRESQL_ADDON_URI":"postgres://me:s3cret@db.example/x"}"#)
+        #expect(try cloud.address(of: "product-db", linkedTo: "app_1") == "postgres://me:s3cret@db.example/x")
+        #expect(
+            calls.lines == [
+                ["clever", "service", "--app", "app_1", "--only-addons", "--format", "json"],
+                ["clever", "addon", "env", "addon_1", "--format", "json"],
+            ]
+        )
+    }
+
+    @Test
+    func `an add-on that is not linked is refused with the names that are`() {
+        #expect(throws: Clever.Cloud.Failure("the application has 0 add-ons named other-db; its add-ons: product-db, films")) {
+            try Self.cloud(variables: "").address(of: "other-db", linkedTo: "app_1")
+        }
+        #expect(throws: Clever.Cloud.Failure("the application has 0 add-ons named other-db; its add-ons: none")) {
+            try Self.cloud(service: #"{"addons":[]}"#, variables: "").address(of: "other-db", linkedTo: "app_1")
+        }
+        #expect(throws: Clever.Cloud.Failure.self) { try Self.cloud(service: "not logged in", variables: "").address(of: "product-db", linkedTo: "app_1") }
+        #expect(throws: Clever.Cloud.Failure("exit status 1")) {
+            try Clever.Cloud.API.process(Calls().program(1)).address(of: "product-db", linkedTo: "app_1")
+        }
+    }
+
+    @Test
+    func `variables that cannot be read are refused, and none is shown`() {
+        #expect(throws: Clever.Cloud.Failure("clever addon env gave no variables of product-db: exit status 1")) {
+            try Self.cloud(variables: "postgres://me:s3cret@db.example/x", 1).address(of: "product-db", linkedTo: "app_1")
+        }
+        for variables in [#"POSTGRESQL_ADDON_URI="postgres://me:s3cret@db.example/x""#, #"{"POSTGRESQL_ADDON_PASSWORD":"s3cret"}"#, #"{"POSTGRESQL_ADDON_URI":""}"#] {
+            #expect(throws: Clever.Cloud.Failure("the variables of product-db hold no POSTGRESQL_ADDON_URI; none is shown")) {
+                try Self.cloud(variables: variables).address(of: "product-db", linkedTo: "app_1")
+            }
+        }
+    }
 }

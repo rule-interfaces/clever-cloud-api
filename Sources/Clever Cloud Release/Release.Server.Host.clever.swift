@@ -60,6 +60,15 @@
                             }
                         return .init(id: deployment.id.retag(Release.Server.Deployment.self), commit: deployment.commit, state: state)
                     }
+                },
+                address: { input throws(Release.Server.Cause) in
+                    let address: Swift.String
+                    do throws(Clever.Cloud.Failure) {
+                        address = try cloud.address(of: input.addon.retag(Clever.Cloud.Addon.ID.self), linkedTo: application.id)
+                    } catch {
+                        throw Release.Server.Cause(error.description)
+                    }
+                    return try Release.Server.Database.Address(address)
                 }
             )
         }
