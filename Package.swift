@@ -54,7 +54,8 @@ let package = Package(
         .testTarget(
             name: "Clever Cloud Tests",
             dependencies: [
-                .target(name: "Clever Cloud")
+                .target(name: "Clever Cloud"),
+                .product(name: "Path", package: "path"),
             ]
         ),
         .testTarget(
@@ -62,6 +63,7 @@ let package = Package(
             dependencies: [
                 .target(name: "Clever Cloud"),
                 .target(name: "Clever Cloud Release"),
+                .product(name: "Path", package: "path", condition: .when(traits: ["Release"])),
                 .product(name: "Release Server", package: "release", condition: .when(traits: ["Release"])),
             ]
         ),

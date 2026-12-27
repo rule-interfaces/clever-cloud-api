@@ -1,4 +1,5 @@
 import Clever_Cloud
+import Path
 import Synchronization
 import Testing
 
@@ -12,6 +13,12 @@ struct `Clever.Cloud Tests` {
          {"uuid":"deployment_3","date":3,"state":"WIP","action":"DEPLOY","commit":"\(commits[2])","cause":"Git"}]
         """
 
+    static var programs: Path::Path {
+        let tests: Path::Path? = Path::Path(checking: #filePath)?.parent?.parent
+        let fixtures: Path::Path = "Fixtures/Programs"
+        return tests.map { $0 / fixtures } ?? fixtures
+    }
+
     static let application = Clever.Cloud.Application(id: "app_1", name: "product")
 
     final class Calls: Sendable {
@@ -24,11 +31,17 @@ struct `Clever.Cloud Tests` {
                     self.seen.withLock { $0.append(input.configuration) }
                     return Process.Output(status: .exited(code: code), stdout: Swift.Array(text.utf8), stderr: [])
                 },
-                path: ["/usr/bin"]
+                path: [`Clever.Cloud Tests`.programs]
             )
         }
 
-        var lines: [[Swift.String]] { seen.withLock { $0.map { Swift.Array($0.arguments.dropFirst()) } } }
+        var lines: [[Swift.String]] { seen.withLock { $0.map(Self.words) } }
+
+        static func words(_ configuration: Process.Spawn.Configuration) -> [Swift.String] {
+            guard configuration.executable != "/usr/bin/env" else { return Swift.Array(configuration.arguments.dropFirst()) }
+            let file = configuration.executable.split { $0 == "/" || $0 == "\\" }.last ?? ""
+            return [Swift.String(file.prefix { $0 != "." })] + configuration.arguments
+        }
 
         var folders: [Path::Path?] { seen.withLock { $0.map(\.directory) } }
     }

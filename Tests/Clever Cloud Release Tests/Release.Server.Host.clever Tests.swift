@@ -1,6 +1,7 @@
 #if Release
     import Clever_Cloud
     import Clever_Cloud_Release
+    import Path
     import Release_Server
     import Synchronization
     import Testing
@@ -8,6 +9,20 @@
     @Suite
     struct `Release.Server.Host.clever Tests` {
         static let head = Swift.String(repeating: "c1", count: 20)
+
+        static let folder: Path::Path = "/r/deploy"
+
+        static var programs: Path::Path {
+            let tests: Path::Path? = Path::Path(checking: #filePath)?.parent?.parent
+            let fixtures: Path::Path = "Fixtures/Programs"
+            return tests.map { $0 / fixtures } ?? fixtures
+        }
+
+        static func words(_ configuration: Process.Spawn.Configuration) -> [Swift.String] {
+            guard configuration.executable != "/usr/bin/env" else { return Swift.Array(configuration.arguments.dropFirst()) }
+            let file = configuration.executable.split { $0 == "/" || $0 == "\\" }.last ?? ""
+            return [Swift.String(file.prefix { $0 != "." })] + configuration.arguments
+        }
 
         static let application = Clever.Cloud.Application(id: "app_1", name: "product")
 
@@ -20,7 +35,7 @@
             func host(failing: Swift.String? = nil) -> Release.Server.Host {
                 let program = Process.Program(
                     running: .init { input throws(Process.Error) in
-                        let line = input.configuration.arguments.dropFirst().joined(separator: " ")
+                        let line = `Release.Server.Host.clever Tests`.words(input.configuration).joined(separator: " ")
                         self.lines.withLock { $0.append(line) }
                         let failed = failing.map { line.contains($0) } ?? false
                         let text =
@@ -33,12 +48,12 @@
                             }
                         return Process.Output(status: .exited(code: failed ? 1 : 0), stdout: Swift.Array((failed ? "" : text).utf8), stderr: [])
                     },
-                    path: ["/usr/bin"]
+                    path: [`Release.Server.Host.clever Tests`.programs]
                 )
                 return .clever(
                     .process(program),
                     application: `Release.Server.Host.clever Tests`.application,
-                    folder: "/r/deploy",
+                    folder: `Release.Server.Host.clever Tests`.folder,
                     program: program,
                     write: { text, path throws(Release.Server.Cause) in self.files.withLock { $0[path.string] = text } },
                     read: { path in self.files.withLock { $0[path.string] } }
@@ -68,7 +83,7 @@
             #expect(host.running() == image)
             let lines = world.lines.withLock { $0 }
             #expect(lines.contains("clever link app_1 --alias product"))
-            #expect(lines.contains("git -C /r/deploy add Dockerfile"))
+            #expect(lines.contains("git -C \(Self.folder.string) add Dockerfile"))
             #expect(lines.last?.hasPrefix("clever deploy") == true)
         }
 
