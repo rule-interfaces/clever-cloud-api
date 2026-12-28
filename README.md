@@ -1,10 +1,12 @@
 # clever-cloud-api
 
+An unofficial interface for the Clever Cloud API. Not affiliated with or endorsed by Clever Cloud.
+
 Clever Cloud's API, for Swift
 
 Class: composition.
 
-Licence: AGPL 3.0 only, or the [commercial licence](https://rule.codes/licence), from €1,000 a year.
+Licence: AGPL 3.0 only, or the [commercial licence](https://rule.codes/licence), from €2,000 a year.
 
 ## Install
 
@@ -19,10 +21,6 @@ Module `Async` here has the same name as the one of vapor/core; to use both, wri
 Module `Either` here has the same name as the one of pointfreeco/swift-prelude; to use both, write:
 
 `.product(name: "Either", package: "swift-prelude", moduleAliases: ["Either": "PointFreeEither"])`
-
-Module `Lazy` here has the same name as the one of guillermomuntaner/Burritos; to use both, write:
-
-`.product(name: "Burritos", package: "Burritos", moduleAliases: ["Lazy": "BurritosLazy"])`
 
 Module `Path` here has the same name as the one of mxcl/path.swift; to use both, write:
 
@@ -65,6 +63,9 @@ Module `XML` here has the same name as the one of apple/swift-mmio, and no alias
 - `Clever.Cloud` (enum)
 - `Clever.Cloud.API` (struct)
 - `Clever.Cloud.API.Interface` (protocol)
+- `Clever.Cloud.Addon` (struct)
+- `Clever.Cloud.Addon.ID` (typealias)
+- `Clever.Cloud.Addon.Name` (typealias)
 - `Clever.Cloud.Application` (struct)
 - `Clever.Cloud.Application.Alias` (typealias)
 - `Clever.Cloud.Application.ID` (typealias)
@@ -79,4 +80,5 @@ Module `XML` here has the same name as the one of apple/swift-mmio, and no alias
 
 - `link(_:in:)`
 - `deploy(from:)`
+- `address(of:linkedTo:)`
 - `activity(of:)`
