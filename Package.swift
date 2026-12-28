@@ -3,7 +3,7 @@
 import PackageDescription
 
 let package = Package(
-    name: "clever-cloud",
+    name: "clever-cloud-api",
     platforms: [
         .macOS(.v27),
         .iOS(.v27),
