@@ -11,13 +11,24 @@
             write: @escaping @Sendable (_ text: Swift.String, _ path: Path::Path) throws(Release.Server.Cause) -> Void,
             read: @escaping @Sendable (_ path: Path::Path) -> Swift.String?
         ) -> Self {
-            let dockerfile: Path::Path = folder / ("Dockerfile" as Path::Path)
-            let link: Path::Path = folder / (".clever.json" as Path::Path)
+            let given = folder
+            let own: @Sendable () throws(Release.Server.Cause) -> Path::Path = { () throws(Release.Server.Cause) in
+                guard let linked = read(given / (".clever.json" as Path::Path)), !linked.contains("\"\(application.id)\"") else { return given }
+                guard let beside = Path::Path(checking: "\(given.string).\(application.name)") else { throw .init("no folder can be named for \(application.name)") }
+                return beside
+            }
             return Self(
                 running: { _ in
-                    read(dockerfile).flatMap(Clever.Cloud.Application.image(in:))
+                    do throws(Release.Server.Cause) {
+                        return read(try own() / ("Dockerfile" as Path::Path)).flatMap(Clever.Cloud.Application.image(in:))
+                    } catch {
+                        return nil
+                    }
                 },
                 deploy: { input throws(Release.Server.Cause) in
+                    let folder = try own()
+                    let dockerfile: Path::Path = folder / ("Dockerfile" as Path::Path)
+                    let link: Path::Path = folder / (".clever.json" as Path::Path)
                     try write(application.dockerfile(input.image), dockerfile)
                     let git = ["git", "-C", folder.string]
                     let run = { (arguments: [Swift.String]) throws(Release.Server.Cause) -> Process.Output in

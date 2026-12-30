@@ -102,6 +102,24 @@
         }
 
         @Test
+        func `a folder linked to another application is left to it, and one linked to this application is used again`() throws {
+            let image = try Self.image()
+            for (linked, folder) in [("app_2", "/r/deploy.product"), ("app_1", "/r/deploy")] {
+                let world = World()
+                world.files.withLock {
+                    $0["/r/deploy/.clever.json"] = #"{"apps":[{"app_id":"\#(linked)"}]}"#
+                    $0["/r/deploy/Dockerfile"] = "FROM another"
+                }
+                let host = world.host()
+                #expect((host.running() == nil) == (linked == "app_2"))
+                _ = try host.deploy(image)
+                #expect(host.running() == image)
+                #expect((world.files.withLock { $0["/r/deploy/Dockerfile"] } == "FROM another") == (linked == "app_2"))
+                #expect(world.lines.withLock { $0 }.contains("git -C \(folder) add Dockerfile"))
+            }
+        }
+
+        @Test
         func `a refused link stops the deploy with what was said`() throws {
             let image = try Self.image()
             #expect(throws: Release.Server.Cause("exit status 1")) { try World().host(failing: "clever link").deploy(image) }
