@@ -69,6 +69,15 @@
                         throw Release.Server.Cause(error.description)
                     }
                     return try Release.Server.Database.Address(address)
+                },
+                database: { input throws(Release.Server.Cause) in
+                    let address: Swift.String
+                    do throws(Clever.Cloud.Failure) {
+                        address = try cloud.locate(input.addon.retag(Clever.Cloud.Addon.ID.self))
+                    } catch {
+                        throw Release.Server.Cause(error.description)
+                    }
+                    return try Release.Server.Database.Address(address)
                 }
             )
         }

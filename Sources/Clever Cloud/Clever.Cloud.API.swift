@@ -13,6 +13,8 @@ extension Clever.Cloud {
 
             func address(of addon: Clever.Cloud.Addon.Name, linkedTo application: Clever.Cloud.Application.ID) throws(Clever.Cloud.Failure) -> Swift.String
 
+            func locate(_ addon: Clever.Cloud.Addon.Name) throws(Clever.Cloud.Failure) -> Swift.String
+
             func activity(of application: Clever.Cloud.Application.ID) throws(Clever.Cloud.Failure) -> [Clever.Cloud.Deployment]
         }
     }
@@ -41,17 +43,15 @@ extension Clever.Cloud.API {
                 guard let linked = Clever.Cloud.Addon.linked(listed.output) else {
                     throw Clever.Cloud.Failure("clever service answered no list of add-ons:\n\(listed.said)")
                 }
-                let named = linked.filter { $0.name == input.addon }
-                guard named.count == 1, let id = named.first?.id else {
-                    let names = linked.map(\.name.underlying).joined(separator: ", ")
-                    throw Clever.Cloud.Failure("the application has \(named.count) add-ons named \(input.addon.underlying); its add-ons: \(names.isEmpty ? "none" : names)")
+                return try address(of: input.addon, among: linked, of: "the application", by: program)
+            },
+            locate: { input throws(Clever.Cloud.Failure) in
+                let listed = program.run(["clever", "addon", "list", "--format", "json"])
+                guard listed.succeeded else { throw Clever.Cloud.Failure(listed) }
+                guard let all = Clever.Cloud.Addon.listed(listed.output) else {
+                    throw Clever.Cloud.Failure("clever addon list answered no list of add-ons:\n\(listed.said)")
                 }
-                let read = program.run(["clever", "addon", "env", id.underlying, "--format", "json"])
-                guard read.succeeded else { throw Clever.Cloud.Failure("clever addon env gave no variables of \(input.addon.underlying): \(read.exit)") }
-                guard let address = Clever.Cloud.Addon.address(in: read.output) else {
-                    throw Clever.Cloud.Failure("the variables of \(input.addon.underlying) hold no \(Clever.Cloud.Addon.variable); none is shown")
-                }
-                return address
+                return try address(of: input.addon, among: all, of: "the account", by: program)
             },
             activity: { input throws(Clever.Cloud.Failure) in
                 let listed = program.run(["clever", "activity", "--app", input.application.underlying, "--format", "json"])
@@ -62,5 +62,24 @@ extension Clever.Cloud.API {
                 return deployments
             }
         )
+    }
+
+    private static func address(
+        of name: Clever.Cloud.Addon.Name,
+        among addons: [Clever.Cloud.Addon],
+        of owner: Swift.String,
+        by program: Process.Program
+    ) throws(Clever.Cloud.Failure) -> Swift.String {
+        let named = addons.filter { $0.name == name }
+        guard named.count == 1, let id = named.first?.id else {
+            let names = addons.map(\.name.underlying).joined(separator: ", ")
+            throw Clever.Cloud.Failure("\(owner) has \(named.count) add-ons named \(name.underlying); its add-ons: \(names.isEmpty ? "none" : names)")
+        }
+        let read = program.run(["clever", "addon", "env", id.underlying, "--format", "json"])
+        guard read.succeeded else { throw Clever.Cloud.Failure("clever addon env gave no variables of \(name.underlying): \(read.exit)") }
+        guard let address = Clever.Cloud.Addon.address(in: read.output) else {
+            throw Clever.Cloud.Failure("the variables of \(name.underlying) hold no \(Clever.Cloud.Addon.variable); none is shown")
+        }
+        return address
     }
 }

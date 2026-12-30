@@ -102,7 +102,7 @@ struct `Clever.Cloud Tests` {
             Process.Program(
                 running: .init { input throws(Process.Error) in
                     calls.seen.withLock { $0.append(input.configuration) }
-                    let listing = input.configuration.arguments.contains("service")
+                    let listing = input.configuration.arguments.contains("service") || input.configuration.arguments.contains("list")
                     let text = listing ? service : variables
                     return Process.Output(status: .exited(code: listing ? 0 : code), stdout: Swift.Array(text.utf8), stderr: Swift.Array(text.utf8))
                 },
@@ -136,6 +136,17 @@ struct `Clever.Cloud Tests` {
         #expect(throws: Clever.Cloud.Failure("exit status 1")) {
             try Clever.Cloud.API.process(Calls().program(1)).address(of: "product-db", linkedTo: "app_1")
         }
+    }
+
+    @Test
+    func `an add-on that no application of the release holds is found by its name in the account`() throws {
+        let calls = Calls()
+        let account = #"[{"addonId":"addon_1","name":"product-db"},{"addonId":"addon_2","name":"twice"},{"addonId":"addon_3","name":"twice"}]"#
+        let cloud = Self.cloud(calls, service: account, variables: #"{"POSTGRESQL_ADDON_URI":"postgres://me:s3cret@db.example/x"}"#)
+        #expect(try cloud.locate("product-db") == "postgres://me:s3cret@db.example/x")
+        #expect(calls.lines == [["clever", "addon", "list", "--format", "json"], ["clever", "addon", "env", "addon_1", "--format", "json"]])
+        #expect(throws: Clever.Cloud.Failure("the account has 2 add-ons named twice; its add-ons: product-db, twice, twice")) { try cloud.locate("twice") }
+        #expect(throws: Clever.Cloud.Failure("the account has 0 add-ons named other-db; its add-ons: product-db, twice, twice")) { try cloud.locate("other-db") }
     }
 
     @Test

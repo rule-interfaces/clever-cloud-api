@@ -22,8 +22,16 @@ extension Clever.Cloud.Addon {
     static let variable = "POSTGRESQL_ADDON_URI"
 
     public static func linked(_ service: Swift.String) -> [Self]? {
-        parsed(service)?["addons"]?.array?.compactMap { entry in
-            guard let id = entry["id"]?.string, let name = entry["name"]?.string else { return nil }
+        parsed(service)?["addons"]?.array.map { read($0, id: "id") }
+    }
+
+    public static func listed(_ account: Swift.String) -> [Self]? {
+        parsed(account)?.array.map { read($0, id: "addonId") }
+    }
+
+    private static func read(_ entries: IETF.RFC.`8259`.Array, id key: Swift.String) -> [Self] {
+        entries.compactMap { entry in
+            guard let id = entry[key]?.string, let name = entry["name"]?.string else { return nil }
             return .init(id: .init(_unchecked: id), name: .init(_unchecked: name))
         }
     }
