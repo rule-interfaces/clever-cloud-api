@@ -45,6 +45,8 @@
                                 #"[{"uuid":"deployment_1","state":"FAIL","commit":"\#(`Release.Server.Host.clever Tests`.head)"}]"#
                             } else if line.hasPrefix("clever service") {
                                 #"{"addons":[{"id":"addon_1","name":"product-db"}]}"#
+                            } else if line.hasPrefix("clever addon list") {
+                                #"[{"addonId":"addon_1","name":"product-db"}]"#
                             } else if line.hasPrefix("clever addon env addon_1") {
                                 #"{"POSTGRESQL_ADDON_URI":"postgres://me:s3cret@db.example/x"}"#
                             } else {
@@ -83,6 +85,15 @@
             #expect(throws: Release.Server.Cause("the application has 0 add-ons named other; its add-ons: product-db")) { try World().host().address(of: "other") }
             #expect(throws: Release.Server.Cause("clever addon env gave no variables of product-db: exit status 1")) {
                 try World().host(failing: "addon env").address(of: "product-db")
+            }
+        }
+
+        @Test
+        func `a database is found by its name in the whole account`() throws {
+            let address = try World().host().database(named: "product-db")
+            #expect("\(address)" == "(a database's address, not shown)")
+            #expect(throws: Release.Server.Cause("the account has 0 add-ons named other; its add-ons: product-db")) {
+                try World().host().database(named: "other")
             }
         }
 
