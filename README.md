@@ -81,4 +81,5 @@ Module `XML` here has the same name as the one of apple/swift-mmio, and no alias
 - `link(_:in:)`
 - `deploy(from:)`
 - `address(of:linkedTo:)`
+- `locate(_:)`
 - `activity(of:)`
