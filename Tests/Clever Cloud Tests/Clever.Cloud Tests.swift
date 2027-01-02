@@ -1,4 +1,5 @@
 import Clever_Cloud
+import Clever_Cloud_Test_Support
 import Path
 import Synchronization
 import Testing
@@ -147,6 +148,23 @@ struct `Clever.Cloud Tests` {
         #expect(calls.lines == [["clever", "addon", "list", "--format", "json"], ["clever", "addon", "env", "addon_1", "--format", "json"]])
         #expect(throws: Clever.Cloud.Failure("the account has 2 add-ons named twice; its add-ons: product-db, twice, twice")) { try cloud.locate("twice") }
         #expect(throws: Clever.Cloud.Failure("the account has 0 add-ons named other-db; its add-ons: product-db, twice, twice")) { try cloud.locate("other-db") }
+    }
+
+    @Test
+    func `a linked add-on has one address, asked of its application or of the account`() throws {
+        let listing = #"{"addons":[{"id":"addon_1","name":"product-db"}]}"#
+        let account = #"[{"addonId":"addon_1","name":"product-db"}]"#
+        let cloud = Clever.Cloud.API.process(
+            Process.Program(
+                running: .init { input throws(Process.Error) in
+                    let arguments = input.configuration.arguments
+                    let text = arguments.contains("service") ? listing : arguments.contains("list") ? account : #"{"POSTGRESQL_ADDON_URI":"postgres://db.example/x"}"#
+                    return Process.Output(status: .exited(code: 0), stdout: Swift.Array(text.utf8), stderr: [])
+                },
+                path: ["/usr/bin"]
+            )
+        )
+        #expect(try Clever.Cloud.API.Laws.locates("product-db", linkedTo: "app_1", with: cloud))
     }
 
     @Test

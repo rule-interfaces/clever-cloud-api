@@ -14,6 +14,7 @@ let package = Package(
     products: [
         .library(name: "Clever Cloud", targets: ["Clever Cloud"]),
         .library(name: "Clever Cloud Release", targets: ["Clever Cloud Release"]),
+        .library(name: "Clever Cloud Test Support", targets: ["Clever Cloud Test Support"]),
     ],
     traits: [
         .trait(name: "Release", description: "Clever Cloud Release: the host contract of release's server release, answered by a Clever Cloud application")
@@ -51,10 +52,17 @@ let package = Package(
                 .product(name: "Release Server", package: "release", condition: .when(traits: ["Release"])),
             ]
         ),
+        .target(
+            name: "Clever Cloud Test Support",
+            dependencies: [
+                .target(name: "Clever Cloud")
+            ]
+        ),
         .testTarget(
             name: "Clever Cloud Tests",
             dependencies: [
                 .target(name: "Clever Cloud"),
+                .target(name: "Clever Cloud Test Support"),
                 .product(name: "Path", package: "path"),
             ]
         ),
